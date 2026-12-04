@@ -1,7 +1,7 @@
-const CACHE="sqlsandbox-v1";
+const CACHE="sqlsandbox-v2";
 const CDN="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/";
-const FILES=["./","index.html","data.js","editor.js","app.js","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png",CDN+"sql-wasm.js",CDN+"sql-wasm.wasm"];
-self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
+const FILES=["./","index.html","data.js","editor.js","app.js","extras.js","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png",CDN+"sql-wasm.js",CDN+"sql-wasm.wasm"];
+self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"reload"})))).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith("sqlsandbox-")&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{
   const u=e.request.url;

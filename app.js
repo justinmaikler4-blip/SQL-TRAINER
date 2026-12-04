@@ -36,6 +36,8 @@ async function persist(){
 }
 async function reset(){
   const id=meta.current;let base;
+  if(!await backup()&&!await ask("Die automatische Sicherung ist fehlgeschlagen. Trotzdem zurücksetzen?"))return;
+  delete meta.grid[id];
   if(!DEFAULT_DBS[id])try{base=await get("base:"+id);}catch(e){}
   db.close();open[id]=db=base?make(base):seeded(id);
   await persist();refresh();$("#out").innerHTML="";message("Zurückgesetzt auf den Ausgangszustand.");
@@ -141,7 +143,7 @@ function refresh(){
   $("#ownbar").hidden=!own;
   const s=schema();
   $("#schema").innerHTML=s.length?s.map(t=>`<details class="box"><summary><b>${esc(t.name)}</b> <span class="muted">${t.count} Zeilen${t.type==="view"?" · View":""}</span></summary><ul>${t.cols.map(c=>{const f=t.fks.find(k=>k[3]===c[1]);return `<li><code>${esc(c[1])}</code> ${esc(c[2])}${c[5]?' <em>PK</em>':""}${c[3]?" NOT NULL":""}${f?` <em>FK → ${esc(f[2])}${f[4]?"."+esc(f[4]):""}</em>`:""}</li>`}).join("")}</ul><button data-view="${esc(t.name)}">Inhalt anzeigen</button></details>`).join(""):'<p class="box">Noch keine Tabellen. Lege unten eine an oder schreibe CREATE TABLE.</p>';
-  paint();
+  paint();extrasRefresh();
 }
 function tasks(){
   const [id,level,text]=TASKS[meta.task];
@@ -170,21 +172,6 @@ function check(){
 let answer;
 function ask(text){$("#mtext").textContent=text;$("#modal").showModal();return new Promise(r=>answer=r);}
 function message(t){$("#msg").textContent=t;$("#msg").hidden=false;clearTimeout(message.t);message.t=setTimeout(()=>$("#msg").hidden=true,3500);}
-function colRow(){
-  const d=document.createElement("div");d.className="col";
-  d.innerHTML='<input placeholder="Spaltenname" aria-label="Spaltenname" autocapitalize="off"><select aria-label="Datentyp"><option>INTEGER</option><option>VARCHAR(50)</option><option>DECIMAL(8,2)</option><option>DATE</option><option>TEXT</option></select><label><input type="checkbox" class="pk">PK</label><label><input type="checkbox" class="nn">NOT NULL</label><input class="ref" placeholder="Verweist auf: tabelle(spalte)" aria-label="Fremdschlüssel" autocapitalize="off">';
-  $("#cols").append(d);
-}
-function build(){
-  const q=n=>/^[A-Za-z_ÄÖÜäöüß][\wÄÖÜäöüß]*$/.test(n)&&!KEYWORDS.has(n.toUpperCase())?n:ident(n);
-  const name=$("#tname").value.trim(),list=[...document.querySelectorAll(".col")].map(c=>({n:c.querySelector("input").value.trim(),t:c.querySelector("select").value,pk:c.querySelector(".pk").checked,nn:c.querySelector(".nn").checked,ref:c.querySelector(".ref").value.trim()})).filter(c=>c.n);
-  if(!name||!list.length)return message("Bitte Tabellenname und mindestens eine Spalte angeben.");
-  const pks=list.filter(c=>c.pk);
-  const lines=list.map(c=>`  ${q(c.n)} ${c.t}${c.pk&&pks.length===1?" PRIMARY KEY":""}${c.nn?" NOT NULL":""}${c.ref?" REFERENCES "+c.ref:""}`);
-  if(pks.length>1)lines.push(`  PRIMARY KEY (${pks.map(c=>q(c.n)).join(", ")})`);
-  setSql(`CREATE TABLE ${q(name)} (\n${lines.join(",\n")}\n);`);
-  message("SQL erzeugt. Mit „Ausführen“ wird die Tabelle angelegt.");
-}
 const actions={
   run,
   async reset(){if(await ask(`„${dbName(meta.current)}“ zurücksetzen? Alle Änderungen an den Tabellen gehen verloren.`))await reset();},
@@ -195,11 +182,11 @@ const actions={
   async savebase(){if(inTransaction(db))return message("Erst COMMIT oder ROLLBACK ausführen.");const b=db.export();db.exec("PRAGMA foreign_keys = ON");await put("base:"+meta.current,b);message("Gespeichert. „Zurücksetzen“ stellt diesen Stand wieder her.");},
   async deldb(){
     const id=meta.current;if(!await ask(`Eigene Datenbank „${dbName(id)}“ endgültig löschen?`))return;
-    await del("db:"+id);await del("base:"+id);delete meta.own[id];delete meta.drafts[id];open[id].close();delete open[id];await switchTo("shop");
+    await del("db:"+id);await del("base:"+id);await del("auto:"+id);for(const v of meta.versions[id]||[])await del(v.key);delete meta.versions[id];delete meta.grid[id];delete meta.pos[id];delete meta.own[id];delete meta.drafts[id];open[id].close();delete open[id];await switchTo("shop");
   },
   undo(){if(undoText!==null){setSql(undoText);undoText=null;meta.auto=false;$("#auto").checked=false;saveMeta();message("Rückgängig. Auto-Korrektur ist jetzt aus.");}$("#fix").hidden=true;},
   clear(){$("#sql").value="";$("#out").innerHTML="";$("#fix").hidden=true;paint();},
-  addcol:colRow,build,check,
+  check,
   solution(){$("#taskout").innerHTML=`<div class="box"><b>Eine mögliche Lösung</b><pre>${esc(TASKS[meta.task][3])};</pre></div>`;},
   next(){meta.task=(meta.task+1)%TASKS.length;saveMeta();$("#answer").value="";tasks();}
 };
@@ -228,10 +215,10 @@ async function start(){
     SQL=await initSqlJs({locateFile:f=>CDN+f});
     $("#auto").checked=meta.auto;
     if(!TASKS[meta.task])meta.task=0;
-    await switchTo(meta.current);tasks();colRow();colRow();show(meta.tab);
+    await switchTo(meta.current);tasks();show(meta.tab);
     $("#loading").hidden=true;$("#main").hidden=false;
   }catch(e){$("#loading").textContent="Die Datenbank konnte nicht geladen werden. Beim ersten Start brauchst du Internet. Bitte neu laden. ("+e.message+")";}
 }
-start();
+addEventListener("DOMContentLoaded",start);
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
