@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SQL Sandbox">
+<meta name="color-scheme" content="light dark">
+<title>SQL Sandbox</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f4f6f8;--s:#fff;--t:#17202a;--m:#586474;--l:#d9dee6;--a:#0b6e69;--on:#fff;--g:#14703f;--b:#b3261e;--kw:#7a2fb0;--str:#14703f;--num:#a2530a}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1216;--s:#181e25;--t:#e9eef4;--m:#9fabba;--l:#303a46;--a:#4fd1c5;--on:#0e1216;--g:#5fd394;--b:#ff8a80;--kw:#d3a4ff;--str:#8be0ac;--num:#ffbd7a}}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--t);font:16px/1.45 system-ui,sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:900px;margin:auto;padding:calc(12px + env(safe-area-inset-top)) 12px calc(30px + env(safe-area-inset-bottom))}
+h1{font-size:1.3rem;margin-bottom:10px}h2{font-size:1rem;margin:16px 0 8px}
+button,select,input{font:inherit;color:var(--t);background:var(--s);border:1px solid var(--l);border-radius:10px;min-height:44px;padding:8px 12px;max-width:100%}
+button{cursor:pointer;font-weight:600}
+.primary{background:var(--a);border-color:var(--a);color:var(--on)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}
+.row>select,.row>input{flex:1;min-width:0}
+nav{display:flex;gap:4px;overflow-x:auto;margin:8px 0}
+nav button{flex:1;white-space:nowrap;padding:8px}
+nav [aria-selected=true]{background:var(--a);color:var(--on);border-color:var(--a)}
+.ed{position:relative;height:210px;border:1px solid var(--l);border-radius:12px;background:var(--s);overflow:hidden}
+.ed textarea,.ed pre,#answer{font:16px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:break-word;padding:12px;letter-spacing:0;tab-size:2}
+.ed textarea,.ed pre{position:absolute;inset:0;width:100%;height:100%;overflow:auto;scrollbar-width:none}
+.ed textarea{background:transparent;color:transparent;caret-color:var(--t);border:0;resize:none}
+.ed textarea::placeholder{color:var(--m)}
+#answer{width:100%;min-height:130px;background:var(--s);color:var(--t);border:1px solid var(--l);border-radius:12px}
+.kw{color:var(--kw)}.str{color:var(--str)}.num{color:var(--num)}.com{color:var(--m)}
+#keys{display:flex;gap:6px;overflow-x:auto;padding:8px 0}
+#keys button{flex:none;white-space:nowrap;font-family:ui-monospace,monospace;min-width:44px}
+.box{background:var(--s);border:1px solid var(--l);border-radius:12px;padding:12px;margin:8px 0}
+.good{border-color:var(--g)}.bad{border-color:var(--b)}.bad b{color:var(--b)}
+code,pre{font-family:ui-monospace,Menlo,Consolas,monospace}
+.box pre{white-space:pre-wrap;margin:8px 0;font-size:.9rem}
+code{overflow-wrap:anywhere;font-size:.9rem}
+.scroll{overflow:auto;max-height:60vh;border:1px solid var(--l);border-radius:10px;background:var(--s);margin-top:8px}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:7px 10px;border-bottom:1px solid var(--l);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--s)}
+.null,.muted{color:var(--m)}.muted{font-size:.88rem}
+summary{cursor:pointer;min-height:32px}ul{padding-left:20px;margin:8px 0}em{color:var(--a);font-style:normal;font-weight:700}
+.col{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border-top:1px solid var(--l);padding:10px 0}
+.col>input{flex:1 1 140px;min-width:0}.col .ref{flex-basis:100%}
+input[type=checkbox]{min-height:0;width:20px;height:20px;vertical-align:middle;margin-right:5px}
+.hist{display:block;width:100%;text-align:left;margin:6px 0;font:.9rem ui-monospace,monospace;white-space:pre-wrap}
+dialog{margin:auto;max-width:min(420px,92vw);border:1px solid var(--l);border-radius:14px;background:var(--s);color:var(--t);padding:18px}
+dialog::backdrop{background:#0009}
+#msg{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:500px;margin:auto;background:var(--t);color:var(--bg);padding:12px;border-radius:12px;z-index:5}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>SQL Sandbox</h1>
+<p id="loading" class="box">Datenbank wird geladen …</p>
+<div id="main" hidden>
+<div class="row"><select id="dbs" aria-label="Datenbank"></select><button data-act="reset">↺ Zurücksetzen</button></div>
+<div class="row" id="ownbar"><button data-act="savebase">Als Ausgangszustand speichern</button><button data-act="deldb">Datenbank löschen</button></div>
+<nav role="tablist"><button data-tab="editor">Editor</button><button data-tab="tables">Tabellen</button><button data-tab="tasks">Aufgaben</button><button data-tab="help">Spickzettel</button><button data-tab="history">Verlauf</button></nav>
+<section data-page="editor">
+<div class="ed"><pre id="hl" aria-hidden="true"></pre><textarea id="sql" aria-label="SQL-Editor" placeholder="SELECT * FROM kunden;" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off"></textarea></div>
+<div id="keys"></div>
+<div class="row"><button class="primary" data-act="run">▶ Ausführen</button><button data-act="clear">Leeren</button><label><input type="checkbox" id="auto">Auto-Korrektur</label></div>
+<div class="row" id="fix" hidden><span id="fixtext" class="muted" role="status"></span><button data-act="undo">Rückgängig</button></div>
+<div id="out" aria-live="polite"></div>
+</section>
+<section data-page="tables">
+<div id="schema"></div>
+<h2>Neue Tabelle in dieser Datenbank</h2>
+<div class="box"><div class="row"><input id="tname" placeholder="Tabellenname" aria-label="Tabellenname" autocapitalize="off"></div><div id="cols"></div><div class="row"><button data-act="addcol">+ Spalte</button><button class="primary" data-act="build">SQL erzeugen</button></div></div>
+<h2>Neue leere Datenbank</h2>
+<div class="row"><input id="newname" placeholder="Name" aria-label="Name der neuen Datenbank"><button data-act="newdb">Anlegen</button></div>
+</section>
+<section data-page="tasks">
+<div class="row"><select id="tasklist" aria-label="Aufgabe"></select></div>
+<div class="box"><p id="taskinfo" class="muted"></p><p id="tasktext"></p><details><summary>Tabellen anzeigen</summary><ul id="tasktables"></ul></details></div>
+<textarea id="answer" aria-label="Deine Abfrage" placeholder="Deine SELECT-Abfrage" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+<div class="row"><button class="primary" data-act="check">Prüfen</button><button data-act="solution">Lösung zeigen</button><button data-act="next">Nächste</button></div>
+<div id="taskout" aria-live="polite"></div>
+</section>
+<section data-page="help"><div id="cheats"></div><p class="muted">Diese Sandbox nutzt SQLite. Anders als z. B. MySQL prüft SQLite die Länge bei VARCHAR(50) nicht und ist bei Datentypen großzügiger. GRANT und REVOKE gibt es nicht.</p></section>
+<section data-page="history"><div id="history"></div></section>
+</div>
+</div>
+<div id="msg" role="status" hidden></div>
+<dialog id="modal"><form method="dialog"><p id="mtext"></p><div class="row"><button value="no">Abbrechen</button><button class="primary" value="yes">Ja, weiter</button></div></form></dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-wasm.js" crossorigin="anonymous"></script>
+<script src="data.js"></script>
+<script src="editor.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
